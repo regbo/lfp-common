@@ -7,9 +7,7 @@ from typing import Any
 import pytest
 
 from pynect.worker.protocol import (
-    MAX_RECORD_BYTES,
     ProtocolError,
-    ProtocolWriter,
     encode_record,
     parse_parent_record,
 )
@@ -17,7 +15,7 @@ from pynect.worker.protocol import (
 PREFIX = b"@pynect:test-token "
 
 
-def test_protocol_validates_parent_events_and_serializes_atomically() -> None:
+def test_parent_parser_reads_open_events_and_rejects_unframed_input() -> None:
     event = {
         "type": "open",
         "path": "/ws/catalog",
@@ -27,16 +25,8 @@ def test_protocol_validates_parent_events_and_serializes_atomically() -> None:
     }
     assert parse_parent_record(encode_record(PREFIX, event), PREFIX) == event
 
-    with pytest.raises(ProtocolError, match="unknown"):
-        parse_parent_record(encode_record(PREFIX, {"type": "mystery"}), PREFIX)
     with pytest.raises(ProtocolError, match="unframed"):
         parse_parent_record(b'{"type":"shutdown"}\n', PREFIX)
-    with pytest.raises(ProtocolError, match="exceeds"):
-        parse_parent_record(PREFIX + str(MAX_RECORD_BYTES + 1).encode() + b":", PREFIX)
-
-    output = BytesIO()
-    ProtocolWriter(PREFIX, output).write({"type": "bye"})
-    assert output.getvalue() == encode_record(PREFIX, {"type": "bye"})
 
 
 def test_stdio_loop_adapts_frames_and_shutdown_to_asgi() -> None:

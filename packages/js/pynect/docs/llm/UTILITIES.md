@@ -17,6 +17,8 @@
 - `src/stdio-protocol.ts`: random-marker, byte-length-delimited record codec,
   incremental stdout parser, pass-through backpressure, and serialized stdin
   writer.
+- `tests/stdio-contract.test.ts`: shared Pyduet assertions for the JavaScript
+  and Python stdio writers and parsers.
 - `src/worker.ts`: directly spawns, connects, and disposes one owned Python
   subprocess through a Chanx `WebSocketLike` adapter.
 - `src/process-signals.ts`: forwards parent shutdown signals to the one owned

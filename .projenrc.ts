@@ -975,6 +975,7 @@ const pynect = createJsPackage('packages/js/pynect', {
     },
   },
   bin: { pynect: 'dist/cli.js' },
+  devDeps: ['pyduet@workspace:*'],
   deps: [
     '@chanx-js/client@catalog:',
     '@chanx-js/codegen@catalog:',

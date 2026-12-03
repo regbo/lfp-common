@@ -114,6 +114,7 @@
       "devDependencies": {
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
+        "pyduet": "workspace:*",
         "typescript": "catalog:",
       },
     },

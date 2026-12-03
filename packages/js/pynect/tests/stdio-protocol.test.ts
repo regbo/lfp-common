@@ -3,7 +3,6 @@ import { PassThrough, Writable } from 'node:stream';
 import {
   createStdioPrefix,
   encodeStdioRecord,
-  MAX_STDIO_RECORD_BYTES,
   parseWorkerStdioEvent,
   StdioOutputParser,
   StdioOutputPump,
@@ -92,18 +91,8 @@ describe('stdio protocol', () => {
     expect(Buffer.concat(output).toString()).toBe(`ordinary without newline${otherPrefix}ordinary`);
   });
 
-  test('rejects malformed JSON, unknown events, and unsupported versions', () => {
+  test('rejects malformed UTF-8, invalid length syntax, and unsupported versions', () => {
     const prefix = createStdioPrefix();
-    const errors: Error[] = [];
-    const parser = new StdioOutputParser({
-      prefix,
-      onEvent: () => undefined,
-      onOutput: () => undefined,
-      onProtocolError: error => { errors.push(error); },
-    });
-    parser.push(`${prefix}6:{nope}`);
-    expect(errors[0]?.message).toContain('malformed');
-
     const encodingErrors: Error[] = [];
     const encodingParser = new StdioOutputParser({
       prefix,
@@ -117,16 +106,6 @@ describe('stdio protocol', () => {
     ]));
     expect(encodingErrors[0]?.message).toContain('malformed');
 
-    const lengthErrors: Error[] = [];
-    const lengthParser = new StdioOutputParser({
-      prefix,
-      onEvent: () => undefined,
-      onOutput: () => undefined,
-      onProtocolError: error => { lengthErrors.push(error); },
-    });
-    lengthParser.push(`${prefix}${MAX_STDIO_RECORD_BYTES + 1}:`);
-    expect(lengthErrors[0]?.message).toContain('out-of-range');
-
     for (const invalidLength of ['', '1x', '12345678901']) {
       const invalidLengthErrors: Error[] = [];
       const invalidLengthParser = new StdioOutputParser({
@@ -139,13 +118,12 @@ describe('stdio protocol', () => {
       expect(invalidLengthErrors[0]?.message).toContain('invalid');
     }
 
-    expect(() => parseWorkerStdioEvent({ type: 'mystery' })).toThrow('Unknown');
     expect(() => parseWorkerStdioEvent({ type: 'hello', protocol: 2, pid: 1 })).toThrow(
       'Unsupported',
     );
   });
 
-  test('serializes stdin writes in order', async () => {
+  test('serializes stdin writes with delayed callbacks', async () => {
     const prefix = createStdioPrefix();
     const chunks: Buffer[] = [];
     const output = new Writable({
@@ -168,20 +146,6 @@ describe('stdio protocol', () => {
       encodeStdioRecord(prefix, { type: 'frame', data: 'first' }),
       encodeStdioRecord(prefix, { type: 'frame', data: 'second' }),
     ]));
-  });
-
-  test('compact records round-trip through a real stream', async () => {
-    const prefix = createStdioPrefix();
-    const stream = new PassThrough();
-    const chunks: Buffer[] = [];
-    stream.on('data', chunk => { chunks.push(chunk); });
-    const writer = new StdioRecordWriter(stream, prefix);
-    await writer.write({ type: 'shutdown' });
-    await writer.end();
-    expect(Buffer.compare(
-      Buffer.concat(chunks),
-      encodeStdioRecord(prefix, { type: 'shutdown' }),
-    )).toBe(0);
   });
 
   test('pauses for a slow stdout sink and removes every pump listener', async () => {
