@@ -45,9 +45,8 @@ duet('labels', {
 duet('operator', {
   javascript: { add: (a: number, b: number) => a + b },
   python: 'operator',
-  runtime,
 }, api => {
-  test('loads a dotted Python module', async () => {
+  test('loads a dotted Python module with Pyfig defaults', async () => {
     expect(await api.add(2, 3)).toBe(5);
   });
 });
