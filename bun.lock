@@ -62,6 +62,18 @@
         "zod",
       ],
     },
+    "packages/js/pyduet": {
+      "name": "pyduet",
+      "version": "1.0.0",
+      "dependencies": {
+        "pyfig": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/js/pyfig": {
       "name": "pyfig",
       "version": "1.0.0",
@@ -268,6 +280,8 @@
     "projen": ["projen@0.104.23", "", { "dependencies": { "@iarna/toml": "^2.2.5", "case": "^1.6.3", "chalk": "^4.1.2", "comment-json": "4.2.2", "constructs": "^10.5.0", "conventional-changelog-config-spec": "^2.1.0", "dax": "^0.49.0", "fast-glob": "^3.3.3", "fast-json-patch": "^3.1.1", "ini": "^2.0.0", "parse-conflict-json": "^4.0.0", "properties-file": "^5.0.6", "semver": "^7.8.5", "xmlbuilder2": "^4.0.3", "yaml": "^2.2.2", "yargs": "^17.7.3" }, "bin": { "projen": "bin/projen" } }, "sha512-Zmuys/IpXn27h/t7X0ui+8RG8gJdVFIqnDegi1fBAuUiSQBmd10MZxMQsiOQ2nfXHB1kKFJ5W+jYxkAirQc7Kg=="],
 
     "proper-lockfile": ["proper-lockfile@4.1.2", "", { "dependencies": { "graceful-fs": "^4.2.4", "retry": "^0.12.0", "signal-exit": "^3.0.2" } }, "sha512-TjNPblN4BwAWMXU8s9AEz4JmQxnD1NNL7bNOY/AKUzyamc379FWASUhc/K1pL2noVb+XmZKLL68cjzLsiOAMaA=="],
+
+    "pyduet": ["pyduet@workspace:packages/js/pyduet"],
 
     "pyfig": ["pyfig@workspace:packages/js/pyfig"],
 

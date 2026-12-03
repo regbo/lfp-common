@@ -6,6 +6,7 @@ The shared Bun and uv monorepo for LFP Connect libraries.
 | --- | --- |
 | [`loqkit`](packages/js/loqkit) | Typed memoization and layered memory, worker-thread, and file locks for JavaScript runtimes. |
 | [`optionkit`](packages/js/optionkit) | Turn Zod configuration schemas into zero-setup CLI options. |
+| [`pyduet`](packages/js/pyduet) | Run shared Bun tests against JavaScript and Python implementations. |
 | [`pyfig`](packages/js/pyfig) | Bootstrap uv and delegate Python execution to it. |
 | [`pynect`](packages/js/pynect) (npm) | Generate Chanx clients from Python and run them through an owned stdio worker. |
 | [`pynect`](packages/py/pynect) (PyPI) | Chanx schema export and owned stdio adapter for Pynect. |

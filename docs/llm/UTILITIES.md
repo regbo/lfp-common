@@ -8,6 +8,7 @@
 - `createJsPackage`: creates a publishable Bun/TypeScript package with shared compiler policy, metadata, scripts, and verification.
 - `createPyPackage`: creates uv packages from native Projen project metadata.
 - `configurePythonTests`: adds shared pytest and Ruff task coverage to a Python package.
+- `pyduet`: registers shared Bun tests against JavaScript and Python implementations in uv projects.
 - `pythonPackages`: discovers uv packages from the Projen subproject tree.
 - `scripts/version.ts`: reads and validates the root `VERSION` source shared by every package.
 - `scripts/workspaces.ts`: Pacwich-backed workspace discovery and shared-version validation.
