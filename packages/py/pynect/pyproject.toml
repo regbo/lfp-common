@@ -2,7 +2,7 @@
 
 [project]
 name = "pynect"
-version = "1.0.2"
+version = "1.1.0"
 description = "Chanx schema export, owned stdio transport and optional MCP tools for Pynect"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -2,7 +2,7 @@
 
 [project]
 name = "lfp-common"
-version = "1.0.2"
+version = "1.1.0"
 description = "Shared Python workspace for LFP Connect libraries and examples"
 requires-python = ">=3.11"
 dependencies = [ ]
