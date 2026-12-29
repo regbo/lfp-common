@@ -9,7 +9,7 @@ The shared Bun and uv monorepo for LFP Connect libraries.
 | [`pyduet`](packages/js/pyduet) | Run shared Bun tests against JavaScript and Python implementations. |
 | [`pyfig`](packages/js/pyfig) | Bootstrap uv and delegate Python execution to it. |
 | [`pynect`](packages/js/pynect) (npm) | Generate Chanx clients from Python and run them through an owned stdio worker. |
-| [`pynect`](packages/py/pynect) (PyPI) | Chanx schema export and owned stdio adapter for Pynect. |
+| [`pynect`](packages/py/pynect) (PyPI) | Chanx schema export, owned stdio transport and optional MCP tools for Pynect. |
 | [`pynect-example`](packages/py/pynect-example) | Runnable Pynect weather, event-stream, chat, and web-server examples. |
 
 All packages use the version declared in `.projenrc.ts`, external versions come from its Bun catalog, and sibling packages use `workspace:*`.

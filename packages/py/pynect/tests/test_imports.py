@@ -13,8 +13,9 @@ def test_stdio_runtime_does_not_import_http_stack() -> None:
 import sys
 
 import pynect.worker.stdio
+from pynect.mcp import mcp_tool
 
-http_roots = ("chanx.fast_channels", "fastapi", "httpx", "starlette", "uvicorn")
+http_roots = ("chanx.fast_channels", "fastapi", "httpx", "mcp", "starlette", "uvicorn")
 unexpected = sorted(
     name
     for name in sys.modules

@@ -12,7 +12,9 @@ from typing import Any, BinaryIO
 import structlog
 
 from pynect._app import load_object
+from pynect._asgi import VirtualWebSocket
 from pynect.worker.protocol import (
+    OpenEvent,
     ParentEvent,
     ProtocolError,
     ProtocolWriter,
@@ -75,20 +77,17 @@ class StdinPump:
             self._loop.call_soon_threadsafe(self._queue.put_nowait, item)
 
 
-class StdioConnection:
+class StdioConnection(VirtualWebSocket):
     """Adapt one virtual WebSocket to an ASGI application invocation."""
 
     def __init__(
         self,
         app: Any,
-        event: dict[str, Any],
+        event: OpenEvent,
         writer: ProtocolWriter,
         queue: asyncio.Queue[InputItem],
     ) -> None:
-        self._incoming: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        self._incoming.put_nowait({"type": "websocket.connect"})
         self._writer = writer
-        self._disconnected = False
         self.close_sent = False
         path = event["path"]
         headers = [
@@ -108,12 +107,8 @@ class StdioConnection:
             "subprotocols": event["subprotocols"],
             "state": {},
         }
-        self.task = asyncio.create_task(app(scope, self.receive, self.send), name="pynect-stdio-application")
+        super().__init__(app, scope)
         self.task.add_done_callback(lambda _: queue.put_nowait(_ApplicationFinished(self)))
-
-    async def receive(self) -> dict[str, Any]:
-        """Return the next virtual WebSocket input event."""
-        return await self._incoming.get()
 
     async def send(self, message: dict[str, Any]) -> None:
         """Translate ASGI output into one serialized worker event."""
@@ -142,30 +137,6 @@ class StdioConnection:
             return
         raise RuntimeError(f"unsupported ASGI WebSocket event: {message_type!r}")
 
-    def frame(self, data: str) -> None:
-        """Deliver one opaque Chanx text frame to the application."""
-        if self._disconnected:
-            raise ProtocolError("received a frame after the virtual connection closed")
-        self._incoming.put_nowait({"type": "websocket.receive", "text": data})
-
-    def disconnect(self, code: int) -> None:
-        """Deliver at most one ASGI disconnect event."""
-        if self._disconnected:
-            return
-        self._disconnected = True
-        self._incoming.put_nowait({"type": "websocket.disconnect", "code": code})
-
-    async def stop(self, code: int) -> None:
-        """Let the app observe disconnect, then cancel a task that does not stop."""
-        self.disconnect(code)
-        if not self.task.done():
-            try:
-                await asyncio.wait_for(asyncio.shield(self.task), timeout=0.25)
-            except TimeoutError:
-                self.task.cancel()
-        with suppress(asyncio.CancelledError):
-            await self.task
-
 
 async def _serve(
     app: Any,
@@ -182,7 +153,7 @@ async def _serve(
         pump.start()
         while True:
             item = await queue.get()
-            if item is END_OF_INPUT:
+            if isinstance(item, _EndOfInput):
                 pump.join()
                 if connection is not None:
                     await connection.stop(1001)
@@ -205,24 +176,22 @@ async def _serve(
                 connection = None
                 continue
 
-            event = item
-            event_type = event["type"]
-            if event_type == "open":
+            if item["type"] == "open":
                 if connection is not None:
                     raise ProtocolError("only one virtual connection may be open")
-                connection = StdioConnection(app, event, writer, queue)
-            elif event_type == "frame":
+                connection = StdioConnection(app, item, writer, queue)
+            elif item["type"] == "frame":
                 if connection is None:
                     raise ProtocolError("received a frame before open")
-                connection.frame(event["data"])
-            elif event_type == "close":
+                connection.frame(item["data"])
+            elif item["type"] == "close":
                 if connection is not None:
                     current = connection
                     connection = None
-                    await current.stop(event["code"])
+                    await current.stop(item["code"])
                     if not current.close_sent:
-                        writer.write({"type": "close", "code": event["code"], "reason": event["reason"]})
-            elif event_type == "shutdown":
+                        writer.write({"type": "close", "code": item["code"], "reason": item["reason"]})
+            elif item["type"] == "shutdown":
                 pump.join()
                 if connection is not None:
                     await connection.stop(1001)

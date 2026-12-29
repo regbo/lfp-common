@@ -50,6 +50,71 @@ Pynect closes server iterators deterministically after normal completion,
 early return, iteration failure, send failure, or handler cancellation. Normal
 completion emits `complete`; failures remain Chanx handler errors.
 
+## MCP tools
+
+Install the optional server dependencies with `uv add 'pynect[mcp]'`.
+Register WebSocket routes first, then mount the MCP app once before startup.
+Use the trailing slash in the client URL, for example `http://127.0.0.1:8000/mcp/`.
+
+```py
+from collections.abc import AsyncIterator
+from chanx.core.decorators import channel, ws_handler
+from fastapi import FastAPI
+from pynect import AsyncJsonWebsocketConsumer
+from pynect.mcp import mcp_tool, pynect_mcp
+
+@channel(name="catalog")
+class CatalogConsumer(AsyncJsonWebsocketConsumer):
+    @mcp_tool(read_only=True)
+    @ws_handler
+    async def get_product(self, message: ProductRequest) -> ProductReply:
+        """Get one product by SKU."""
+        return ProductReply(payload=await lookup(message.payload))
+
+    @mcp_tool(read_only=True, max_items=20, timeout=5)
+    @ws_handler
+    async def watch(self, message: WatchRequest) -> AsyncIterator[WatchReply]:
+        """Collect up to 20 changes after a cursor within five seconds."""
+        async for change in changes_after(message.payload.cursor):
+            yield WatchReply(payload=change)
+
+app = FastAPI()
+app.router.add_websocket_route("/ws/catalog", CatalogConsumer.as_asgi())
+app.mount("/mcp", pynect_mcp(app))
+```
+
+For a runnable service with message types, see the [weather example](https://github.com/regbo/lfp-common/tree/main/packages/py/pynect-example#weather-over-mcp).
+The official Python MCP SDK handles Streamable HTTP, modern `server/discover`
+and legacy `initialize`. Start the host's ASGI lifespan to run the SDK.
+
+Only decorated handlers appear in `tools/list`. Chanx supplies the operation
+name, description and message types. The description falls back to the
+handler's docstring. Use Pydantic object models for both payloads. A request
+with payload `{"sku":"A12"}` takes the tool argument `sku` directly. A request
+with `payload: None = None` takes an empty arguments object. Pynect
+supplies the Chanx action and correlation reference. The SDK advertises the
+input and output schemas and the `readOnlyHint` annotation.
+
+- A single reply returns its payload as structured content. If the handler
+  also sends progress events, annotate the method with the final reply type.
+  Only a matching reply from that invocation contributes to the result.
+- An iterator requires a server-side `max_items` cap and returns
+  `{"items":[...],"stop":"complete"}`. The other stop reasons are `limit`
+  and `timeout`. A limit means the last item reached the cap. The timeout
+  defaults to 30 seconds. A timeout before any reply or a handler error
+  fails the call. For resumable streams, include a cursor in each item
+  and accept it on the next request.
+- Each call opens an in-process WebSocket through the host app using the
+  caller's headers, query, identity and state. Chanx authenticates before
+  dispatch. Protect the HTTP mount with your application's access controls
+  for discovery as well as calls. For remote hosts, pass the SDK's
+  `TransportSecuritySettings` as `transport_security` to allow your host
+  and origins. The SDK defaults to loopback.
+- Opt in only independent operations on fixed paths. Leave stateful chat
+  private or set `mcp_connection_scoped = True` on the consumer to reject
+  accidental exposure at startup. Duplicate tool names, parameterized routes,
+  topic subscriptions and ambiguous reply types also fail at registration.
+
 ## Owned stdio transport
 
 The JavaScript `startWorker()` launcher owns the Python process and sends

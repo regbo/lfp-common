@@ -53,9 +53,8 @@ interactive session:
 bun run example:cli -- chat --name Bun --message "What can this service do?" --json
 ```
 
-Clack is a regular dependency of this example. Python uses Transformers and
-Optimum ONNX Runtime to load
-`onnx-community/SmolLM2-135M-Instruct-ONNX-MHA` with q4 weights. Hugging Face's
+Python uses the Transformers text-generation pipeline on CPU with PyTorch and
+the 269 MB safetensors checkpoint for `HuggingFaceTB/SmolLM2-135M-Instruct`. Hugging Face's
 runtime downloader fetches the tokenizer and model on the first chat and reuses
 its local cache afterward. A chat connection starts model loading from
 `post_authentication()` and receives typed loading, downloading, and ready
@@ -63,6 +62,23 @@ events. The CLI uses those Python events to update one status indicator before
 showing the first prompt; generation runs off-loop.
 An interactive session keeps one worker, model, transcript, and connection open
 and exits with `/exit`, `/quit`, or Ctrl+C.
+
+### Weather over MCP
+
+From the repository root, start the [weather MCP app](src/pynect_example/mcp.py).
+
+```sh
+uv run --locked --package pynect-example uvicorn pynect_example.mcp:app --host 127.0.0.1 --port 8000
+```
+
+Connect an MCP client to `http://127.0.0.1:8000/mcp/`. Call `get_weather` with
+`{"location":"Chicago"}` or `watch_weather` with
+`{"location":"Chicago","updates":3,"interval":0.1}`. The latter returns a
+bounded list and the reason it ended. The [same consumer](src/pynect_example/service.py)
+handles WebSockets at `/ws/demo`. Its chat handler relies on a persistent transcript
+and is private to the WebSocket.
+
+### Combined example
 
 Run all three patterns over one invocation-owned connection:
 

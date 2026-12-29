@@ -2,15 +2,17 @@
 
 import json
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from chanx.fast_channels.discovery import FastAPIRouteDiscovery
 from chanx.fast_channels.views import generate_asyncapi_schema
+from chanx.routing.discovery import RouteInfo
 from fastapi import FastAPI
 from starlette.requests import Request
 
 from pynect._app import load_object
-from pynect.handlers import stream_operations
 
 
 def export_schema(app_target: str, output: Path) -> None:
@@ -35,16 +37,17 @@ def export_schema(app_target: str, output: Path) -> None:
         }
     )
     schema: dict[str, Any] = generate_asyncapi_schema(request=request, app=app)
-    for operation_name, input_type_name in stream_operations():
-        operation = schema.get("operations", {}).get(operation_name)
-        if operation is None:
+    for route, handler in websocket_handlers(app):
+        if not handler.get("x_pynect_stream"):
             continue
-        if not any(
-            _message_schema_name(schema, message.get("$ref")) == input_type_name
-            for message in operation.get("messages", [])
-        ):
-            continue
-        operation["x-pynect-stream"] = True
+        for name in (handler["action"], f"{route.consumer.snake_name}_{handler['action']}"):
+            operation = schema.get("operations", {}).get(name)
+            if not operation:
+                continue
+            channel = operation["channel"]["$ref"].rsplit("/", 1)[-1]
+            if schema["channels"][channel]["address"] == route.channel_path:
+                operation["x-pynect-stream"] = True
+                break
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(f".{output.name}.{os.getpid()}.tmp")
     temporary.write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
@@ -71,14 +74,11 @@ def _schema_host(app: Any) -> Any:
     return host
 
 
-def _message_schema_name(schema: dict[str, Any], message_ref: str | None) -> str | None:
-    """Resolve an operation message reference to its Pydantic schema name."""
-    if not message_ref:
-        return None
-    message_name = message_ref.rsplit("/", 1)[-1]
-    message = schema.get("components", {}).get("messages", {}).get(message_name, {})
-    payload_ref = message.get("payload", {}).get("$ref")
-    return payload_ref.rsplit("/", 1)[-1] if payload_ref else None
+def websocket_handlers(app: Any) -> Iterator[tuple[RouteInfo, dict[str, Any]]]:
+    """Read Chanx's registered request handlers for this application only."""
+    for route in FastAPIRouteDiscovery(app).discover_routes():
+        for info in getattr(route.consumer, "_MESSAGE_HANDLER_INFO_MAP", {}).values():
+            yield route, info
 
 
 def main() -> None:

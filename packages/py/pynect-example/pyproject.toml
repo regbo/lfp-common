@@ -16,11 +16,11 @@ classifiers = [
   "Typing :: Typed"
 ]
 dependencies = [
-  "chanx[fast_channels]>=2.13.0,<3",
-  "huggingface-hub>=0.34,<1",
-  "optimum-onnx[onnxruntime]>=0.1,<0.2",
+  "chanx[fast_channels]>=201.0.2,<202",
+  "huggingface-hub>=2.4,<3",
   "pynect",
-  "transformers>=4.49,<5",
+  "torch>=2.16,<3",
+  "transformers>=5.27.1,<6",
   "uvicorn[standard]>=0.40,<1"
 ]
 
@@ -33,7 +33,7 @@ dependencies = [
   Issues = "https://github.com/regbo/lfp-common/issues"
 
 [build-system]
-requires = [ "uv_build>=0.10.7,<0.11" ]
+requires = [ "uv_build>=0.14.0,<0.15" ]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]

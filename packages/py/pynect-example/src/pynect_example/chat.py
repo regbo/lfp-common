@@ -8,12 +8,13 @@ from typing import Any
 
 from pynect_example.domain import ChatMessage, ChatModelStatus
 
-MODEL_ID = "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA"
-MODEL_FILE = "model_q4.onnx"
+MODEL_ID = "HuggingFaceTB/SmolLM2-135M-Instruct"
+MODEL_REVISION = "12fd25f77366fa6b3b4b768ec3050bf629380bac"
 MODEL_FILES = (
     "config.json",
     "merges.txt",
-    f"onnx/{MODEL_FILE}",
+    "generation_config.json",
+    "model.safetensors",
     "special_tokens_map.json",
     "tokenizer.json",
     "tokenizer_config.json",
@@ -32,8 +33,7 @@ def prepare_chat_runtime() -> None:
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     from huggingface_hub import logging as huggingface_logging
     from huggingface_hub.utils import disable_progress_bars
-    from optimum.onnxruntime import ORTModelForCausalLM  # noqa: F401
-    from transformers import AutoTokenizer, pipeline  # noqa: F401
+    from transformers import pipeline  # noqa: F401
     from transformers.utils.logging import set_verbosity_error
 
     disable_progress_bars()
@@ -58,26 +58,22 @@ def load_chat_model(report: StatusReporter | None = None) -> None:
 
         prepare_chat_runtime()
         from huggingface_hub import snapshot_download, try_to_load_from_cache
-        from optimum.onnxruntime import ORTModelForCausalLM
-        from transformers import AutoTokenizer, pipeline
+        from transformers import pipeline
 
-        cached = all(isinstance(try_to_load_from_cache(MODEL_ID, filename), str) for filename in MODEL_FILES)
+        cached = all(
+            isinstance(try_to_load_from_cache(MODEL_ID, filename, revision=MODEL_REVISION), str)
+            for filename in MODEL_FILES
+        )
         if cached:
             reporter(ChatModelStatus(stage="cache_hit", message="Using cached SmolLM2 model"))
         else:
             reporter(ChatModelStatus(stage="downloading", message="Downloading SmolLM2 from Hugging Face"))
 
-        model_root = snapshot_download(MODEL_ID, allow_patterns=list(MODEL_FILES))
+        model_root = snapshot_download(MODEL_ID, revision=MODEL_REVISION, allow_patterns=list(MODEL_FILES))
         if not cached:
             reporter(ChatModelStatus(stage="downloaded", message="Download complete; loading SmolLM2"))
 
-        tokenizer = AutoTokenizer.from_pretrained(model_root, local_files_only=True)
-        model = ORTModelForCausalLM.from_pretrained(
-            model_root,
-            subfolder="onnx",
-            file_name=MODEL_FILE,
-        )
-        _generator_instance = pipeline("text-generation", model=model, tokenizer=tokenizer)
+        _generator_instance = pipeline("text-generation", model=model_root, device=-1)
         reporter(ChatModelStatus(stage="ready", message="SmolLM2 ready"))
 
 

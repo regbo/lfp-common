@@ -41,10 +41,10 @@ class ReadonlyGeneratedFilesPolicy extends Component {
 
 const ROOT_DIRECTORY = fileURLToPath(new URL('.', import.meta.url));
 const VERSION = readRootVersion(ROOT_DIRECTORY);
-const BUN_VERSION = '1.4.4';
-const PROJEN_VERSION = '0.104.23';
+const BUN_VERSION = '1.5.0';
+const PROJEN_VERSION = '0.105.49';
 const PROJEN_COMMAND = 'bunx projen';
-const SETUP_UV_ACTION = 'astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2';
+const SETUP_UV_ACTION = 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951';
 const BOOTSTRAP_GITHUB_REPOSITORY = 'regbo/lfp-common';
 const GITHUB_REPOSITORY = githubRepositoryFromRemote(gitOriginUrl())
   ?? BOOTSTRAP_GITHUB_REPOSITORY;
@@ -125,35 +125,37 @@ function pyprojectMetadata(
 }
 
 /** The only source of external dependency versions for every workspace. */
+const MCP_DEPENDENCY = 'mcp>=2.4.1,<3';
+const CHANX_DEPENDENCY = 'chanx[fast_channels]>=201.0.2,<202';
 const CATALOG = {
   '@antfu/install-pkg': '^2.1.0',
-  '@chanx-js/client': '^2.4.0',
-  '@chanx-js/codegen': '^2.1.2',
-  '@renovatebot/pep440': '^5.0.1',
-  '@types/bun': '^1.4.4',
+  '@chanx-js/client': '^201.0.0',
+  '@chanx-js/codegen': '^201.0.0',
+  '@renovatebot/pep440': '^6.0.1',
+  '@types/bun': '^1.5.0',
   '@types/fs-ext': '^2.0.3',
-  '@types/node': '^26.6.6',
+  '@types/node': '^26.6.12',
   '@types/proper-lockfile': '^4.1.4',
   '@types/semver': '^7.8.0',
-  '@types/which': '^3.0.4',
-  '@clack/prompts': '^1.8.1',
+  '@types/which': '^3.0.5',
+  '@clack/prompts': '^1.9.1',
   'async-mutex': '^0.5.0',
   'clean-stack': '^7.0.0',
-  'constructs': '^10.0.0',
-  'fflate': '^0.8.3',
+  'constructs': '^10.8.1',
+  'fflate': '^0.8.4',
   'fireargs': '^0.6.2',
   'fs-ext': '^2.1.1',
   'ohash': '^2.0.12',
-  'pacwich': '^0.7.3',
+  'pacwich': '^0.7.4',
   'proper-lockfile': '^4.1.2',
   'projen': PROJEN_VERSION,
   'read-package-up': '^12.0.0',
-  'semver': '^7.8.5',
-  'smol-toml': '^1.4.2',
-  'tar': '^7.5.22',
-  'typescript': '^5.9.3',
-  'undici': '^8.12.3',
-  'which': '^6.0.1',
+  'semver': '^7.8.6',
+  'smol-toml': '^1.9.1',
+  'tar': '^8.2.3',
+  'typescript': '^7.1.2',
+  'undici': '^8.14.1',
+  'which': '^7.0.0',
   'zod': '^4.6.7',
 } as const;
 
@@ -226,11 +228,15 @@ const root = new javascript.NodeProject({
   pullRequestTemplate: false,
 });
 
+root.github!.actions.set("actions/setup-node", "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"); // v7.2.0
+root.github!.actions.set("amannn/action-semantic-pull-request", "amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5"); // v6.1.5
 root.package.addVersion(VERSION);
 root.addFields({
   private: true,
   type: 'module',
   packageManager: `bun@${BUN_VERSION}`,
+  // Keep ts-morph's transitive glob matcher on the patched release line.
+  overrides: { minimatch: '^11.0.31' },
   workspaces: {
     packages: ['packages/js/*', 'packages/py/*'],
     catalog: CATALOG,
@@ -259,6 +265,7 @@ rootVsCode.settings.addSettings({
 rootVsCode.settings.addSetting('ruff.configurationPreference', 'filesystemFirst');
 for (const pattern of [
   '.codebase-index/index/',
+  '/.scratch/',
   '.venv/',
   '**/__pycache__/',
   '*.pyc',
@@ -290,7 +297,7 @@ const rootUv = new python.Uv(root, {
     workspace: { members: ['packages/py/*'] },
   },
 });
-rootUv.file.addOverride('dependency-groups.dev', ['pytest>=9,<10', 'ruff>=0.17,<1']);
+rootUv.file.addOverride('dependency-groups.dev', [MCP_DEPENDENCY, 'pytest>=9,<10', 'ruff>=0.17,<1']);
 rootUv.installTask.reset();
 rootUv.installTask.addSteps(...nodeInstallSteps);
 rootUv.installTask.execArgs(['uv', 'sync', '--all-packages', '--all-groups']);
@@ -502,7 +509,7 @@ function createPyPackage(
       dependencies,
     }),
     buildSystem: {
-      requires: ['uv_build>=0.10.7,<0.11'],
+      requires: ['uv_build>=0.14.0,<0.15'],
       buildBackend: 'uv_build',
     },
     uv: {
@@ -880,8 +887,8 @@ createJsPackage('packages/js/pyduet', {
 const pynectPython = createPyPackage(
   'packages/py/pynect',
   {
-    description: 'Chanx schema export and owned stdio adapter for Pynect',
-    dependencies: ['chanx[fast_channels]>=2.13.0,<3'],
+    description: 'Chanx schema export, owned stdio transport and optional MCP tools for Pynect',
+    dependencies: [CHANX_DEPENDENCY],
     classifiers: [
       'Development Status :: 4 - Beta',
       'Environment :: Console',
@@ -893,6 +900,7 @@ const pynectPython = createPyPackage(
   uv => {
     const project = uv.project;
     configurePythonTests(uv);
+    uv.file.addOverride('project.optional-dependencies.mcp', [MCP_DEPENDENCY]);
     uv.file.addOverride('tool.ruff.exclude', ['src/pynect/_generated']);
     new TextFile(project, 'src/pynect/_generated/__init__.py', {
       committed: true,
@@ -920,11 +928,11 @@ const pynectExample = createPyPackage(
   {
     description: 'Runnable Pynect weather, event-stream, chat, and web-server examples',
     dependencies: [
-      'chanx[fast_channels]>=2.13.0,<3',
-      'huggingface-hub>=0.34,<1',
-      'optimum-onnx[onnxruntime]>=0.1,<0.2',
+      CHANX_DEPENDENCY,
+      'huggingface-hub>=2.4,<3',
       pynectPython.project.name,
-      'transformers>=4.49,<5',
+      'torch>=2.16,<3',
+      'transformers>=5.27.1,<6',
       'uvicorn[standard]>=0.40,<1',
     ],
   },
@@ -1242,7 +1250,7 @@ publish.addJob('publish-npm', {
     },
     {
       name: 'Install a trusted-publishing npm version',
-      run: 'npm install --global npm@11.20.0',
+      run: 'npm install --global npm@12.2.3',
     },
     {
       name: 'Validate the release tag',

@@ -1,5 +1,6 @@
 """Iterator adaptation for Pynect consumers."""
 
+import asyncio
 import inspect
 from collections.abc import AsyncGenerator, AsyncIterator, Generator, Iterator
 from functools import wraps
@@ -10,7 +11,6 @@ from chanx.messages.base import BaseMessage
 from chanx.messages.outgoing import CompleteMessage
 
 _STREAM_ORIGINS = {AsyncGenerator, AsyncIterator, Generator, Iterator}
-_STREAM_OPERATIONS: set[tuple[str, str]] = set()
 
 
 def _adapt_handler(handler: Any) -> Any:
@@ -22,7 +22,7 @@ def _adapt_handler(handler: Any) -> Any:
     original = inspect.unwrap(handler)
     item_type = _stream_item_type(get_type_hints(original).get("return"))
     if item_type is None:
-        return _adapt_sync_handler(handler, original, handler_info)
+        return _adapt_sync_handler(handler, original)
 
     declared_output_type = handler_info.get("output_type")
     output_type = (
@@ -31,16 +31,14 @@ def _adapt_handler(handler: Any) -> Any:
     _validate_output_type(output_type, original.__name__)
     handler_info["output_type"] = output_type
     handler_info["x_pynect_stream"] = True
-    _STREAM_OPERATIONS.add((handler_info["action"], handler_info["input_type"].__name__))
 
-    @wraps(original)
+    @wraps(handler)
     async def forward_stream(*args: Any, **kwargs: Any) -> None:
         result = original(*args, **kwargs)
         if inspect.isawaitable(result):
             result = await result
 
         consumer = args[0]
-        completed = False
         try:
             if isinstance(result, AsyncIterator):
                 async for message in result:
@@ -48,32 +46,31 @@ def _adapt_handler(handler: Any) -> Any:
             elif isinstance(result, Iterator):
                 for message in result:
                     await consumer.send_message(message)
+                    # Chanx can cancel the handler on disconnect only at a suspension point.
+                    await asyncio.sleep(0)
             else:
                 raise TypeError(
                     f"Streaming handler {original.__name__} returned {type(result).__name__}, expected an iterator."
                 )
-            completed = True
         finally:
             await _close_iterator(result)
 
-        if completed and not consumer.should_send_completion:
+        if not consumer.should_send_completion:
             await consumer.send_message(CompleteMessage())
 
-    forward_stream._ws_handler_info = handler_info  # type: ignore[attr-defined]
     return forward_stream
 
 
-def _adapt_sync_handler(handler: Any, original: Any, handler_info: Any) -> Any:
+def _adapt_sync_handler(handler: Any, original: Any) -> Any:
     """Wrap a synchronous handler so Chanx can await it normally."""
     if inspect.iscoroutinefunction(original):
         return handler
 
-    @wraps(original)
+    @wraps(handler)
     async def call_sync(*args: Any, **kwargs: Any) -> Any:
         result = original(*args, **kwargs)
         return await result if inspect.isawaitable(result) else result
 
-    call_sync._ws_handler_info = handler_info  # type: ignore[attr-defined]
     return call_sync
 
 
@@ -83,11 +80,6 @@ async def _close_iterator(iterator: Any) -> None:
         await close_async()
     elif close := getattr(iterator, "close", None):
         close()
-
-
-def stream_operations() -> frozenset[tuple[str, str]]:
-    """Return operation and request type pairs for iterator handlers."""
-    return frozenset(_STREAM_OPERATIONS)
 
 
 def _stream_item_type(annotation: Any) -> Any | None:

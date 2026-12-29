@@ -13,7 +13,8 @@ validation, routing, streaming, and client types.
 bun add pynect @chanx-js/client
 ```
 
-Python projects use Chanx directly:
+Python projects use Chanx directly. For optional MCP discovery and tool calls,
+see the [Python adapter](https://pypi.org/project/pynect/#mcp-tools).
 
 ```toml
 [project]
@@ -21,8 +22,7 @@ name = "weather-service"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-  "chanx[fast_channels]>=2.13.0,<3",
-  "pynect>=0.8,<1",
+  "pynect>=1.1,<2",
 ]
 
 [tool.pynect]
@@ -98,9 +98,9 @@ Chanx currently types handlers as async-only. On synchronous handlers, use
 
 Returning early completes the stream normally. Iterator failures close server
 iterator resources and surface as `ChanxRequestError`; ending iteration on the
-client releases its listeners and logical shared connection. Chanx does not
-currently expose per-request cancellation, so a client-side `break` cannot
-remotely interrupt a server handler that is still producing values.
+client releases its listeners and logical shared connection. Chanx 201 supports
+`cancel_handlers_on_disconnect = True` for a physical disconnect. A client-side
+`break` on a shared socket only releases the local iterator.
 
 ```ts
 import { createPynectClient, greeter } from './_generated/weather-service/index.js';

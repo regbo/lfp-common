@@ -3,7 +3,7 @@
 [project]
 name = "pynect"
 version = "1.0.2"
-description = "Chanx schema export and owned stdio adapter for Pynect"
+description = "Chanx schema export, owned stdio transport and optional MCP tools for Pynect"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -17,7 +17,7 @@ classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console"
 ]
-dependencies = [ "chanx[fast_channels]>=2.13.0,<3" ]
+dependencies = [ "chanx[fast_channels]>=201.0.2,<202" ]
 
   [[project.authors]]
   name = "regbo"
@@ -30,8 +30,11 @@ dependencies = [ "chanx[fast_channels]>=2.13.0,<3" ]
   [project.scripts]
   pynect-schema = "pynect.schema:main"
 
+  [project.optional-dependencies]
+  mcp = [ "mcp>=2.4.1,<3" ]
+
 [build-system]
-requires = [ "uv_build>=0.10.7,<0.11" ]
+requires = [ "uv_build>=0.14.0,<0.15" ]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]

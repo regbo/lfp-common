@@ -7,6 +7,7 @@ from typing import Literal
 from chanx.core.decorators import channel, ws_handler
 from chanx.messages.base import BaseMessage
 from pynect import AsyncJsonWebsocketConsumer
+from pynect.mcp import mcp_tool
 
 from pynect_example.chat import generate_reply
 from pynect_example.domain import (
@@ -61,12 +62,16 @@ class ChatStatusEvent(BaseMessage):
 class DemoConsumer(AsyncJsonWebsocketConsumer):
     emits = [ChatStatusEvent]
 
+    @mcp_tool(read_only=True)
     @ws_handler
     async def get_weather(self, message: GetWeatherRequest) -> GetWeatherResponse:
+        """Get the current simulated weather for a location."""
         return GetWeatherResponse(payload=observe_weather(message.payload))
 
-    @ws_handler
+    @mcp_tool(read_only=True, max_items=10, timeout=15)
+    @ws_handler  # type: ignore  # Chanx declares only coroutine handlers.
     async def watch_weather(self, message: WatchWeatherRequest) -> AsyncIterator[WatchWeatherResponse]:
+        """Collect up to ten simulated weather changes over fifteen seconds."""
         for sequence in range(1, message.payload.updates + 1):
             if message.payload.interval:
                 await asyncio.sleep(message.payload.interval)

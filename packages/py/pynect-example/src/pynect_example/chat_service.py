@@ -14,6 +14,8 @@ from pynect_example.service import ChatStatusEvent, DemoConsumer  # noqa: E402
 class ChatConsumer(DemoConsumer):
     """Start connection-scoped model loading after Chanx authentication."""
 
+    mcp_connection_scoped = True
+
     async def post_authentication(self) -> None:
         await super().post_authentication()
         loop = asyncio.get_running_loop()
