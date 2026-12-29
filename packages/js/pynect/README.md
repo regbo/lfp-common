@@ -36,6 +36,7 @@ Starlette ASGI application containing the Chanx routes. It defaults to
 The [`pynect-example`](../../py/pynect-example) workspace contains
 a complete weather, event-stream, and stateful-chat project with generated
 TypeScript plus owned-worker and remote WebSocket clients.
+Run `bun run example:mastra` here to [chat with the weather tools in Mastra Studio](../../py/pynect-example#mastra-studio).
 
 ## Write the API in Python
 

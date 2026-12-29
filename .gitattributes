@@ -13,6 +13,7 @@
 /.vscode/extensions.json linguist-generated linguist-language=JSON-with-Comments
 /.vscode/settings.json linguist-generated
 /bun.lockb linguist-generated
+/bunfig.toml linguist-generated
 /docs/llm/UTILITIES.md linguist-generated
 /LICENSE linguist-generated
 /package.json linguist-generated

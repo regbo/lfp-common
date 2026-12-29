@@ -31,7 +31,7 @@ dependencies = [ "chanx[fast_channels]>=201.0.2,<202" ]
   pynect-schema = "pynect.schema:main"
 
   [project.optional-dependencies]
-  mcp = [ "mcp>=2.4.1,<3" ]
+  mcp = [ "mcp>=2.4.0,<3" ]
 
 [build-system]
 requires = [ "uv_build>=0.14.0,<0.15" ]

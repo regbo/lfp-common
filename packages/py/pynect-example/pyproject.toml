@@ -18,7 +18,7 @@ classifiers = [
 dependencies = [
   "chanx[fast_channels]>=201.0.2,<202",
   "huggingface-hub>=2.4,<3",
-  "pynect",
+  "pynect[mcp]",
   "torch>=2.16,<3",
   "transformers>=5.27.1,<6",
   "uvicorn[standard]>=0.40,<1"

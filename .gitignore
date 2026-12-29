@@ -42,6 +42,7 @@ dist/
 packages/js/*/dist/
 packages/js/*/release/
 packages/py/*/dist/
+!/bunfig.toml
 !/pyproject.toml
 !/tsconfig.base.json
 !/tsconfig.projen.json

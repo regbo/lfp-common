@@ -9,6 +9,7 @@ import {
   JsonFile,
   Project,
   TextFile,
+  TomlFile,
   github,
   javascript,
   python,
@@ -42,7 +43,10 @@ class ReadonlyGeneratedFilesPolicy extends Component {
 const ROOT_DIRECTORY = fileURLToPath(new URL('.', import.meta.url));
 const VERSION = readRootVersion(ROOT_DIRECTORY);
 const BUN_VERSION = '1.5.0';
-const PROJEN_VERSION = '0.105.49';
+const NODE_VERSION = '24.24.0';
+const UV_VERSION = '0.14.0';
+const MINIMUM_RELEASE_AGE_DAYS = 7;
+const PROJEN_VERSION = '0.105.44';
 const PROJEN_COMMAND = 'bunx projen';
 const SETUP_UV_ACTION = 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951';
 const BOOTSTRAP_GITHUB_REPOSITORY = 'regbo/lfp-common';
@@ -125,12 +129,14 @@ function pyprojectMetadata(
 }
 
 /** The only source of external dependency versions for every workspace. */
-const MCP_DEPENDENCY = 'mcp>=2.4.1,<3';
+const MCP_DEPENDENCY = 'mcp>=2.4.0,<3';
 const CHANX_DEPENDENCY = 'chanx[fast_channels]>=201.0.2,<202';
 const CATALOG = {
   '@antfu/install-pkg': '^2.1.0',
   '@chanx-js/client': '^201.0.0',
   '@chanx-js/codegen': '^201.0.0',
+  '@mastra/core': '1.91.0',
+  '@mastra/mcp': '2.13.2',
   '@renovatebot/pep440': '^6.0.1',
   '@types/bun': '^1.5.0',
   '@types/fs-ext': '^2.0.3',
@@ -138,13 +144,14 @@ const CATALOG = {
   '@types/proper-lockfile': '^4.1.4',
   '@types/semver': '^7.8.0',
   '@types/which': '^3.0.5',
-  '@clack/prompts': '^1.9.1',
+  '@clack/prompts': '^1.9.0',
   'async-mutex': '^0.5.0',
   'clean-stack': '^7.0.0',
   'constructs': '^10.8.1',
   'fflate': '^0.8.4',
   'fireargs': '^0.6.2',
   'fs-ext': '^2.1.1',
+  'mastra': '1.44.1',
   'ohash': '^2.0.12',
   'pacwich': '^0.7.4',
   'proper-lockfile': '^4.1.2',
@@ -152,7 +159,7 @@ const CATALOG = {
   'read-package-up': '^12.0.0',
   'semver': '^7.8.6',
   'smol-toml': '^1.9.1',
-  'tar': '^8.2.3',
+  'tar': '^8.1.12',
   'typescript': '^7.1.2',
   'undici': '^8.14.1',
   'which': '^7.0.0',
@@ -210,33 +217,37 @@ const root = new javascript.NodeProject({
         name: 'Setup Node.js',
         uses: github.ActionRefs.ACTIONS_SETUP_NODE,
         with: {
-          'node-version': '24',
+          'node-version': NODE_VERSION,
           'package-manager-cache': false,
         },
       },
       {
         name: 'Setup uv',
         uses: SETUP_UV_ACTION,
-        with: { version: 'latest-known' },
+        with: { version: UV_VERSION },
       },
     ],
   },
   workflowPermissions: {
     contents: github.workflows.JobPermission.READ,
   },
-  workflowNodeVersion: '24',
+  workflowNodeVersion: NODE_VERSION,
   pullRequestTemplate: false,
 });
 
 root.github!.actions.set("actions/setup-node", "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"); // v7.2.0
-root.github!.actions.set("amannn/action-semantic-pull-request", "amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5"); // v6.1.5
+root.github!.actions.set("amannn/action-semantic-pull-request", "amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5"); // v6.1.4
 root.package.addVersion(VERSION);
 root.addFields({
   private: true,
   type: 'module',
   packageManager: `bun@${BUN_VERSION}`,
   // Keep ts-morph's transitive glob matcher on the patched release line.
-  overrides: { minimatch: '^11.0.31' },
+  overrides: {
+    minimatch: '^11.0.21',
+    // Mastra Studio's archiver dependency uses minimatch 10 through readdir-glob 3.
+    'readdir-glob': '4.0.0',
+  },
   workspaces: {
     packages: ['packages/js/*', 'packages/py/*'],
     catalog: CATALOG,
@@ -288,6 +299,10 @@ const nodeInstallSteps = [...nodeInstallTask.steps];
 const nodeInstallCiSteps = [...nodeInstallCiTask.steps];
 root.tasks.removeTask(nodeInstallTask.name);
 root.tasks.removeTask(nodeInstallCiTask.name);
+new TomlFile(root, 'bunfig.toml', {
+  obj: { install: { minimumReleaseAge: MINIMUM_RELEASE_AGE_DAYS * 86_400 } },
+});
+
 const rootUv = new python.Uv(root, {
   project: pyprojectMetadata(root, {
     description: 'Shared Python workspace for LFP Connect libraries and examples',
@@ -297,6 +312,7 @@ const rootUv = new python.Uv(root, {
     workspace: { members: ['packages/py/*'] },
   },
 });
+rootUv.file.addOverride('tool.uv.exclude-newer', `${MINIMUM_RELEASE_AGE_DAYS} days`);
 rootUv.file.addOverride('dependency-groups.dev', [MCP_DEPENDENCY, 'pytest>=9,<10', 'ruff>=0.17,<1']);
 rootUv.installTask.reset();
 rootUv.installTask.addSteps(...nodeInstallSteps);
@@ -521,7 +537,7 @@ function createPyPackage(
   });
   uv.file.addDeletionOverride('dependency-groups');
   const workspaceSources = Object.fromEntries(dependencies.flatMap((dependency) => {
-    const workspaceName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u.exec(dependency)?.[0];
+    const workspaceName = /^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[\w.,-]+\])?$/u.exec(dependency)?.[1];
     return workspaceName ? [[workspaceName, { workspace: true }]] : [];
   }));
   if (Object.keys(workspaceSources).length > 0) {
@@ -930,7 +946,7 @@ const pynectExample = createPyPackage(
     dependencies: [
       CHANX_DEPENDENCY,
       'huggingface-hub>=2.4,<3',
-      pynectPython.project.name,
+      `${pynectPython.project.name}[mcp]`,
       'torch>=2.16,<3',
       'transformers>=5.27.1,<6',
       'uvicorn[standard]>=0.40,<1',
@@ -940,6 +956,7 @@ const pynectExample = createPyPackage(
     const project = uv.project;
     project.tasks.removeTask('publish');
     project.tasks.removeTask('publish:test');
+    project.addGitIgnore('.mastra/');
     uv.file.addOverride('tool.ruff.lint.per-file-ignores', {
       // The marker intentionally runs before imports so startup timing excludes them.
       'src/pynect_example/benchmark_native.py': ['E402'],
@@ -951,21 +968,27 @@ const pynectExample = createPyPackage(
       validation: 'zod',
     });
     new JsonFile(project, 'package.json', {
-      obj:  {
-      name: project.name,
-      version: VERSION,
-      private: true,
-      type: 'module',
-      dependencies: {
-        '@chanx-js/client': 'catalog:',
-     '@clack/prompts': 'catalog:',
-        optionkit: 'workspace:*',
-        pynect: 'workspace:*',
-        zod: 'catalog:',
+      obj: {
+        name: project.name,
+        version: VERSION,
+        private: true,
+        type: 'module',
+        scripts: {
+          'example:mastra': 'bun mastra.ts',
+          'mastra:weather': 'uv run --locked --package pynect-example uvicorn pynect_example.mcp:app --host 127.0.0.1 --port 7778',
+          'mastra:studio': 'MASTRA_TELEMETRY_DISABLED=1 MASTRA_HOST=127.0.0.1 mastra dev',
+        },
+        dependencies: {
+          '@chanx-js/client': 'catalog:',
+          '@clack/prompts': 'catalog:',
+          '@mastra/core': 'catalog:',
+          '@mastra/mcp': 'catalog:',
+          optionkit: 'workspace:*',
+          pynect: 'workspace:*',
+          zod: 'catalog:',
+        },
+        devDependencies: { mastra: 'catalog:' },
       },
-      devDependencies: {},
-      peerDependenciesMeta: {},
-    },
     });
     new TextFile(project, 'src/pynect_example/__init__.py', {
       committed: true,
@@ -1031,7 +1054,7 @@ new javascript.TypescriptConfig(pynectExample.project, {
     rootDir: path.posix.relative(projectRelativePath(pynectExample.project), '.'),
   },
   include: ['**/*.ts'],
-  exclude: ['node_modules'],
+  exclude: ['node_modules', '.mastra'],
 });
 PackageVerification.of(pynect).addTypeScriptProject(
   `${pynectExampleFromJs}/tsconfig.json`,
@@ -1042,6 +1065,7 @@ pynect.addScripts({
   'example:cli': `bun ${pynectExampleFromJs}/cli.ts`,
   'example:generate': `bun src/cli.ts generate --root ${pynectExampleFromJs}`,
   'example:local': `bun ${pynectExampleFromJs}/local.ts`,
+  'example:mastra': `bun ${pynectExampleFromJs}/mastra.ts`,
   'example:remote': `bun ${pynectExampleFromJs}/remote.ts`,
   'example:serve': [
     'uv run --package', pynectExample.project.name,
@@ -1238,7 +1262,7 @@ publish.addJob('publish-npm', {
       name: 'Setup Node.js',
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
       with: {
-        'node-version': '24',
+        'node-version': NODE_VERSION,
         'package-manager-cache': false,
       },
     },
@@ -1246,7 +1270,7 @@ publish.addJob('publish-npm', {
     {
       name: 'Setup uv',
       uses: SETUP_UV_ACTION,
-      with: { version: 'latest-known' },
+      with: { version: UV_VERSION },
     },
     {
       name: 'Install a trusted-publishing npm version',
@@ -1307,7 +1331,7 @@ publish.addJob('publish-pypi', {
     {
       name: 'Setup uv',
       uses: SETUP_UV_ACTION,
-      with: { version: 'latest-known' },
+      with: { version: UV_VERSION },
     },
     {
       name: 'Validate the release tag',

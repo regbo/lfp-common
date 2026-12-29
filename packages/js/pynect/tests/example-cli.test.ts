@@ -7,6 +7,25 @@ import type {
 } from '../../../py/pynect-example/_generated/pynect-example/index.js';
 
 describe('Pynect example CLI', () => {
+  test('documents the Mastra launcher and its optional OpenAI settings offline', async () => {
+    const result = await runExampleCli(['--help'], 'mastra.ts');
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('--base-url');
+    expect(result.stdout).toContain('OPENAI_BASE_URL');
+    expect(result.stdout).toContain('--model');
+    expect(result.stdout).toContain('OPENAI_MODEL');
+    expect(result.stdout).toContain('--token-file');
+    expect(result.stdout).toContain('OPENAI_API_KEY');
+  });
+
+  test('rejects an invalid model endpoint before starting the weather server', async () => {
+    const result = await runExampleCli(['--base-url', 'ftp://localhost/v1'], 'mastra.ts');
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('--base-url');
+    expect(result.stderr).toContain('Invalid URL');
+  });
+
   test('requests weather through owned stdio even when a remote endpoint is configured', async () => {
     const result = await runExampleCli(['weather', '--location', 'Boston, MA', '--json']);
     const weather = JSON.parse(result.stdout) as WeatherSnapshot;
@@ -54,7 +73,7 @@ describe('Pynect example CLI', () => {
   }, 60_000);
 });
 
-function runExampleCli(args: readonly string[]): Promise<{
+function runExampleCli(args: readonly string[], script = 'cli.ts'): Promise<{
   code: number | null;
   msAfterFirstOutput: number;
   stderr: string;
@@ -66,7 +85,7 @@ function runExampleCli(args: readonly string[]): Promise<{
       [
         path.resolve(
           import.meta.dir,
-          '..', '..', '..', 'py', 'pynect-example', 'cli.ts',
+          '..', '..', '..', 'py', 'pynect-example', script,
         ),
         ...args,
       ],

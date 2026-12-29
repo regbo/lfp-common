@@ -13,6 +13,12 @@
 - Use the root uv workspace for Python. Run Python commands through `uv run --locked --package <package>` when practical, and keep shared development dependencies centralized in the root `pyproject.toml`.
 - Run `bun run projen` after changing project configuration. Do not replace generated task definitions with package-local drift.
 
+## Seven-day dependency hold
+
+- Treat a third-party release as eligible only after **seven full days (168 hours)** have elapsed since upstream publication. "Latest" means the highest compatible stable, non-deprecated, non-yanked version eligible at resolution time. Check UTC publication timestamps, including for exact pins, overrides, build tools, and GitHub Actions. Never use a moving latest tag or bypass the hold.
+- Apply the hold to direct and transitive dependencies across runtime, development, build, and optional installs. Keep Bun's `minimumReleaseAge` and uv's `exclude-newer` in sync through `.projenrc.ts`. Keep published dependency floors installable through age-filtered registries.
+- When refreshing dependencies, regenerate both lockfiles under the hold and verify the selected versions against upstream timestamps before running installation scripts. Existing locks can retain younger versions. Run `bun audit`, `uv audit --locked`, and the relevant verification tasks. Report missing timestamps, incompatible constraints, or an advisory without an eligible fix as blockers.
+
 ## DRY review
 
 - Before adding or duplicating a helper, type, adapter, or normalization path, query the repository index with `find_similar` and use `implementation_lookup` for known symbols. Prefer an existing shared utility when it owns the same responsibility.

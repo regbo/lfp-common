@@ -10,6 +10,7 @@
     ".projen/tasks.json",
     ".vscode/extensions.json",
     ".vscode/settings.json",
+    "bunfig.toml",
     "docs/llm/UTILITIES.md",
     "LICENSE",
     "package.json",

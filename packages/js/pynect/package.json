@@ -28,6 +28,7 @@
     "example:cli": "bun ../../py/pynect-example/cli.ts",
     "example:generate": "bun src/cli.ts generate --root ../../py/pynect-example",
     "example:local": "bun ../../py/pynect-example/local.ts",
+    "example:mastra": "bun ../../py/pynect-example/mastra.ts",
     "example:remote": "bun ../../py/pynect-example/remote.ts",
     "example:serve": "uv run --package pynect-example uvicorn pynect_example.server:app --host 127.0.0.1 --port 7777"
   },

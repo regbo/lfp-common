@@ -33,7 +33,7 @@ jobs:
         id: setup_node_js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: "24"
+          node-version: 24.24.0
           package-manager-cache: false
       - name: Setup bun
         id: setup_bun
@@ -47,7 +47,7 @@ jobs:
         id: setup_uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: latest-known
+          version: 0.14.0
       - name: Install a trusted-publishing npm version
         id: install_a_trusted-publishing_npm_version
         run: npm install --global npm@12.2.3
@@ -97,7 +97,7 @@ jobs:
         id: setup_uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: latest-known
+          version: 0.14.0
       - name: Validate the release tag
         id: validate_the_release_tag
         env:

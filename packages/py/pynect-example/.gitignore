@@ -10,6 +10,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 dist/
+.mastra/
 !/package.json
 !/src/pynect_example/__init__.py
 !/tsconfig.json

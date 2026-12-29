@@ -10,8 +10,9 @@ three operations on one Chanx channel:
   conversation transcript there. Each prompt and transcript crosses the Pynect
   channel, so the generated client remains the state boundary.
 
-The weather is deterministic synthetic data, so the example needs no API key or
-network access. Replace the functions in
+The weather tools generate deterministic synthetic data locally. The optional
+Mastra agent sends chat messages and tool results to your configured model.
+Replace the functions in
 [`domain.py`](src/pynect_example/domain.py) with real application logic while
 keeping the transport contract in
 [`service.py`](src/pynect_example/service.py).
@@ -77,6 +78,45 @@ Connect an MCP client to `http://127.0.0.1:8000/mcp/`. Call `get_weather` with
 bounded list and the reason it ended. The [same consumer](src/pynect_example/service.py)
 handles WebSockets at `/ws/demo`. Its chat handler relies on a persistent transcript
 and is private to the WebSocket.
+
+### Mastra Studio
+
+Run this from `packages/js/pynect` or `packages/py/pynect-example` after installing
+the workspace dependencies. The [Optionkit launcher](mastra.ts) starts Python
+and Studio together. You can skip the standalone MCP command above.
+
+```sh
+bun run example:mastra
+```
+
+Open [Pynect Weather](http://127.0.0.1:4111/agents/weather/threads/new) and ask
+“Show me three simulated weather changes in Denver.” Expand the tool call to
+see the input, the three observations and the stop reason. Try “What's the
+weather in Rome?” for a single snapshot.
+
+The [agent](src/mastra/index.ts) discovers `pynect_get_weather` and
+`pynect_watch_weather` from `http://127.0.0.1:7778/mcp/` with Mastra's
+`MCPClient.listTools()`. The Python handlers supply the schemas. Each call to
+`watch_weather` returns a single batch of up to ten updates within 15 seconds.
+Studio streams the agent's answer separately.
+
+The launcher reads `OPENAI_BASE_URL`, `OPENAI_MODEL` and `OPENAI_API_KEY`.
+With only an API key, Mastra uses OpenAI directly. With no credentials or base
+URL, the demo uses the local LiteLLM proxy at `http://127.0.0.1:4000/v1` and
+`chatgpt/gpt-6.2-sol`. The proxy must support the Responses API and tool calls.
+Use a model ID from your endpoint's `/v1/models` listing.
+
+Optionkit flags override the corresponding environment variables. For example,
+to select another endpoint and model:
+
+```sh
+bun run example:mastra -- --base-url http://127.0.0.1:4000/v1 --model chatgpt/gpt-6.2-sol
+```
+
+For file-based authentication pass `--token-file <path>` or set
+`OPENAI_API_KEY_FILE`. The launcher reads the file at startup and gives it
+precedence over `OPENAI_API_KEY`. Set `PORT` to change Studio's port.
+Use `bun run example:mastra -- --help` for options. Ctrl+C stops both services.
 
 ### Combined example
 
