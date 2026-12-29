@@ -94,8 +94,10 @@ export function prepareWorkerBackend(
           info.id,
           {
             mode: "exclusive",
-            ifAvailable: options.timeout?.ms === 0,
-            signal: controller.signal,
+            // Node forbids a signal on an immediate, non-queuing request.
+            ...(options.timeout?.ms === 0
+              ? { ifAvailable: true }
+              : { signal: controller.signal }),
           },
           async (lock) => {
             if (!lock) throw new LockTimeoutError(info, options.timeout!.ms);
