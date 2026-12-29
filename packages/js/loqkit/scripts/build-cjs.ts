@@ -13,7 +13,6 @@ const result = await Bun.build({
     join(root, "src", "index.ts"),
     join(root, "src", "_generated", "metadata.ts"),
   ],
-  external: ["fs-ext"],
   format: "cjs",
   outdir,
   packages: "bundle",

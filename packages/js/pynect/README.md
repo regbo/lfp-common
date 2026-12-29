@@ -128,6 +128,17 @@ Generated indexes re-export both `createPynectClient` and its
 `PynectClientOptions` type, so browser and worker wrappers share the same public
 option shape without importing Chanx directly.
 
+For a remote connection, you can also import the client directly. This path
+skips the Python launcher, worker, and code generator. Regenerate older indexes
+with the CLI to use the same client-only import.
+
+```ts
+import { createPynectClient, type PynectClientOptions } from 'pynect/client';
+
+const options: PynectClientOptions = { baseUrl: 'wss://api.example.com' };
+const client = createPynectClient(options);
+```
+
 ## Generate TypeScript
 
 ```sh

@@ -16,7 +16,6 @@ import {
 import {
   resolveLockScope,
   selectedLockScopes,
-  shouldSkipPoll,
 } from "./scope.js";
 import type {
   LockAction,
@@ -155,7 +154,6 @@ function layeredBackends(
           timedOut = true;
           controller.abort();
         }, options.timeout.ms);
-        timer.unref?.();
       }
 
       const acquired: Readonly<LockBackendInfo>[] = [];
@@ -168,19 +166,6 @@ function layeredBackends(
             throw new LockAbortedError(info, options.signal.reason);
           }
           return callback(acquired);
-        }
-        if (
-          backend.initial.scope === "poll" &&
-          shouldSkipPoll(options.scope, acquired)
-        ) {
-          acquired.push(
-            Object.freeze({
-              scope: "poll",
-              type: "skipped",
-              fallback: "native-flock-acquired",
-            }),
-          );
-          return acquireAt(index + 1);
         }
         return backend.run(
           async (details) => {
@@ -382,7 +367,7 @@ const withLockImplementation = async <TContext extends object, TResult>(
  * Runs an action with exclusive access to a deterministic lock.
  *
  * By default, memory is required, worker-thread and native flock layers are
- * used when available, and polling is used when native flock is bypassed. When
+ * used when available, and polling coordinates all processes. When
  * supplied, the predicate runs before waiting and again after every enabled
  * layer has been handled. Callbacks distinguish those phases through
  * context.state.

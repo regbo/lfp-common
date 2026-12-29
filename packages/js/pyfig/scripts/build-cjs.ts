@@ -10,6 +10,7 @@ await mkdir(outdir, { recursive: true });
 const result = await Bun.build({
   entrypoints: [
     path.join(root, 'src', 'index.ts'),
+    path.join(root, 'src', 'schema.ts'),
     path.join(root, 'src', '_generated', 'metadata.ts'),
   ],
   outdir,

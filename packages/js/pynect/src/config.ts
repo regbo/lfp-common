@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { GenerateOptions } from '@chanx-js/codegen';
-import { pyfigOptionsSchema } from 'pyfig';
+import { pyfigOptionsSchema } from 'pyfig/schema';
 import { parse as parseToml } from 'smol-toml';
 import { z } from 'zod';
 

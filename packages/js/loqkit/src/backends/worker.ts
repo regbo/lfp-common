@@ -87,7 +87,6 @@ export function prepareWorkerBackend(
           timedOut = true;
           controller.abort();
         }, options.timeout.ms);
-        timer.unref?.();
       }
 
       try {

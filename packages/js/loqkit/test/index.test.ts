@@ -15,7 +15,7 @@ import {
   withLock,
 } from "../src/index.js";
 import { lockOptionsSchema } from "../src/schemas.js";
-import { resolveLockScope, shouldSkipPoll } from "../src/scope.js";
+import { resolveLockScope } from "../src/scope.js";
 import type { LockInfo } from "../src/types.js";
 
 const defaultScope = {
@@ -157,7 +157,7 @@ describe("withLock", () => {
             expect(lock.scope.memory).toBe(true);
             expect([true, "skipped"]).toContain(lock.scope.worker);
             expect([true, "skipped"]).toContain(lock.scope.flock);
-            expect([true, "skipped"]).toContain(lock.scope.poll);
+            expect(lock.scope.poll).toBe(true);
             expect(lock.type).toBe("composite");
             expect(lock.backends.map(({ scope }) => scope)).toEqual([
               "memory",
@@ -167,7 +167,7 @@ describe("withLock", () => {
             ]);
             expect(["worker", "skipped"]).toContain(lock.backends[1]!.type);
             expect(["flock", "skipped"]).toContain(lock.backends[2]!.type);
-            expect(["poll", "skipped"]).toContain(lock.backends[3]!.type);
+            expect(lock.backends[3]!.type).toBe("poll");
 
             active += 1;
             peak = Math.max(peak, active);
@@ -410,15 +410,39 @@ describe("withLock", () => {
     expect((await holder).value).toBe("holder");
   });
 
-  test("serializes file-scoped work across processes", async () => {
+  test("bundles without a native binary and keeps a pending timeout alive", async () => {
+    const root = await mkdtemp(join(tmpdir(), "loqkit-bundle-test-"));
+    try {
+      for (const target of ["bun", "node"] as const) {
+        const result = await Bun.build({
+          entrypoints: [join(import.meta.dir, "fixtures", "timeout-child.ts")],
+          target,
+          outdir: root,
+          naming: `timeout-${target}.mjs`,
+          minify: target === "bun",
+        });
+        expect(result.success).toBe(true);
+        const child = Bun.spawn([
+          target === "node" ? "node" : process.execPath,
+          result.outputs[0]!.path,
+        ], { stderr: "inherit", stdout: "pipe" });
+        expect(await child.exited).toBe(0);
+        expect(await new Response(child.stdout).text()).toContain("LOQKIT_TIMEOUT");
+      }
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  test("serializes default and polling-only processes", async () => {
     const root = await mkdtemp(join(tmpdir(), "loqkit-process-test-"));
     const fixture = join(import.meta.dir, "fixtures", "file-lock-child.ts");
     const guardFile = join(root, "exclusive.guard");
     const lockDirectory = join(root, "locks");
 
     try {
-      const children = Array.from({ length: 3 }, () =>
-        Bun.spawn([process.execPath, fixture, lockDirectory, guardFile], {
+      const children = ["auto", "portable", "auto"].map((mode) =>
+        Bun.spawn([process.execPath, fixture, lockDirectory, guardFile, mode], {
           stderr: "pipe",
           stdout: "pipe",
         }),
@@ -469,26 +493,17 @@ describe("withLock", () => {
           fallback: "worker-locks-unavailable",
         },
         { scope: "flock", type: "flock" },
-        { scope: "poll", type: "skipped" },
+        { scope: "poll", type: "poll" },
       ]),
     ).toEqual({
       memory: true,
       worker: "skipped",
       flock: true,
-      poll: "skipped",
+      poll: true,
     });
-    expect(
-      shouldSkipPoll(defaultScope, [{ scope: "flock", type: "flock" }]),
-    ).toBe(true);
-    expect(
-      shouldSkipPoll(
-        { ...defaultScope, poll: true },
-        [{ scope: "flock", type: "flock" }],
-      ),
-    ).toBe(false);
   });
 
-  test("required poll fails fast on contention after flock acquisition", async () => {
+  test("auto poll waits for a portable peer after flock while required poll fails fast", async () => {
     const root = await mkdtemp(join(tmpdir(), "loqkit-poll-test-"));
     const options = lockOptionsSchema.parse({
       lockDirectory: root,
@@ -541,6 +556,14 @@ describe("withLock", () => {
           { scope: "flock", type: "flock" },
         ]),
       ).rejects.toBeInstanceOf(LockUnavailableError);
+
+      const auto = preparePollBackend(info, lockOptionsSchema.parse({
+        scope: { ...options.scope, poll: "auto" },
+        timeout: 50,
+      }), fileBase);
+      await expect(
+        auto.run(async () => undefined, [{ scope: "flock", type: "flock" }]),
+      ).rejects.toBeInstanceOf(LockTimeoutError);
 
       releaseHolder();
       await holder;

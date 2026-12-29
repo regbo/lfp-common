@@ -69,7 +69,6 @@ export async function acquireWithLimits<T>(
           () => reject(new LockTimeoutError(info, timeoutMs)),
           timeoutMs,
         );
-        timer.unref?.();
       }),
     );
   }

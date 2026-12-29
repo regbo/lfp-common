@@ -53,7 +53,7 @@ export const lockOptionsSchema = z
     key: z.unknown().optional(),
     /** Human-readable label used in diagnostics. */
     name: z.string().trim().min(1).max(200).optional(),
-    /** Overrides namespace discovery from the consuming package. */
+    /** Set the same namespace across processes to override package or cwd discovery. */
     namespace: z.string().trim().min(1).max(214).optional(),
     /** Lock layers. Omitted properties use their documented defaults. */
     scope: lockScopeSchema,

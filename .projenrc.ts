@@ -885,6 +885,11 @@ const pyfig = createJsPackage('packages/js/pyfig', {
       types: './dist/cli.d.ts',
       import: './dist/cli.js',
     },
+    './schema': {
+      types: './dist/schema.d.ts',
+      import: './dist/schema.js',
+      require: './dist/cjs/schema.js',
+    },
   });
   project.compileTask.reset();
   project.compileTask.execArgs(['bun', 'scripts/build.ts']);
@@ -1029,6 +1034,15 @@ const pynect = createJsPackage('packages/js/pynect', {
     'worker',
     'websocket',
   ],
+}, project => {
+  project.package.addField('exports', {
+    ...(project.package.manifest.exports as Record<string, unknown>),
+    './client': {
+      types: './dist/client.d.ts',
+      import: './dist/client.js',
+      default: './dist/client.js',
+    },
+  });
 });
 const pynectExampleFromJs = path.posix.relative(
   projectRelativePath(pynect),

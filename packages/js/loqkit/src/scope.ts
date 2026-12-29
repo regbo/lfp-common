@@ -35,16 +35,3 @@ export function resolveLockScope(
     poll: outcome("poll"),
   });
 }
-
-/** Whether an automatic polling layer is redundant after native acquisition. */
-export function shouldSkipPoll(
-  configured: NormalizedLockScope,
-  acquired: readonly Readonly<LockBackendInfo>[],
-): boolean {
-  return (
-    configured.poll === "auto" &&
-    acquired.some(
-      (backend) => backend.scope === "flock" && backend.type === "flock",
-    )
-  );
-}

@@ -93,6 +93,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
     "./metadata": {
       "types": "./dist/_generated/metadata.d.ts",
       "import": "./dist/_generated/metadata.js",

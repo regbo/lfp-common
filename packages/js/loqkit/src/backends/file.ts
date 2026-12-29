@@ -19,11 +19,12 @@ interface FileBackendDependencies {
   readonly loadFsExt: () => Promise<FsExt | undefined>;
 }
 
-async function loadFsExt(): Promise<FsExt | undefined> {
+// Keep the specifier dynamic even when a minifier inlines local constants.
+async function loadFsExt(specifier = "fs-ext"): Promise<FsExt | undefined> {
   if (process.platform === "win32") return undefined;
 
   try {
-    const imported = (await import("fs-ext")) as unknown as {
+    const imported = (await import(specifier)) as {
       default?: FsExt;
       flock?: FsExt["flock"];
     };
@@ -95,7 +96,9 @@ function preparePollingBackend(
           });
         } catch (error) {
           if (!isPollingContention(error)) throw error;
+          // An auto caller holding flock can still be waiting on a polling-only peer.
           if (
+            options.scope.poll === true &&
             acquired.some(
               (backend) =>
                 backend.scope === "flock" && backend.type === "flock",

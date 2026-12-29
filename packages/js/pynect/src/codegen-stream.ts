@@ -22,11 +22,10 @@ export async function emitStreamSupport(
 
   const indexPath = path.join(outDir, 'index.ts');
   const currentIndex = await readFile(indexPath, 'utf8');
-  let index = currentIndex;
-  const legacyClientExport = "export { createPynectClient } from 'pynect';";
-  const clientExport = "export { createPynectClient, type PynectClientOptions } from 'pynect';";
-  if (index.includes(legacyClientExport)) index = index.replace(legacyClientExport, clientExport);
-  else if (!index.includes(clientExport)) index = `${index.trimEnd()}\n${clientExport}\n`;
+  const clientExport = "export { createPynectClient, type PynectClientOptions } from 'pynect/client';";
+  const previousExport = /^export \{ createPynectClient(?:, type PynectClientOptions)? \} from 'pynect';$/mu;
+  let index = currentIndex.replace(previousExport, clientExport);
+  if (!index.includes(clientExport)) index = `${index.trimEnd()}\n${clientExport}\n`;
   if (index !== currentIndex) await writeFile(indexPath, index, 'utf8');
 }
 

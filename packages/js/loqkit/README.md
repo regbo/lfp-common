@@ -30,7 +30,7 @@ const result = await withLock(
 console.log(result.value, result.context.state, result.context.lock.waitedMs);
 ```
 
-By default, `withLock` requires an in-memory lock, uses worker-thread and native `flock` locks when available, and uses portable polling when native flock is skipped. The argument after the action can be a predicate function or an options object containing `predicate`. The predicate runs once before waiting and again after every enabled layer has been handled. The action runs only when both checks pass.
+By default, `withLock` requires in-memory and portable polling locks and uses worker-thread and native `flock` locks when available. The argument after the action can be a predicate function or an options object containing `predicate`. The predicate runs once before waiting and again after every enabled layer has been handled. The action runs only when both checks pass.
 
 Every callback receives `ctx.state`: `"predicate-before"` for the first check, `"predicate-after"` for the check after acquisition, and `"executed"` for the action. When either check fails, `onCheckFailed(ctx)` runs after any acquired layers have been released. It can inspect `ctx.state`, log, reread data, or start other lock work without holding this lock.
 
@@ -65,7 +65,7 @@ await withLock(context, action, {
 | `memory` | `true`, `false` | `true` | Locks within the current JavaScript isolate. |
 | `worker` | `true`, `false`, `"auto"` | `"auto"` | Coordinates worker threads. `true` throws `LockUnavailableError` when the runtime API is unavailable. |
 | `flock` | `true`, `false`, `"auto"` | `"auto"` | Uses native advisory file locking. `true` throws `LockUnavailableError` when native support is unavailable or fails. |
-| `poll` | `true`, `false`, `"auto"` | `"auto"` | Uses the portable polling file lock. `"auto"` skips it when native flock was acquired and otherwise requires it. |
+| `poll` | `true`, `false`, `"auto"` | `"auto"` | By default, waits for the portable file lock even after acquiring native flock. Set `false` only when every participant shares another lock layer. |
 
 Enabled layers always run in `memory`, `worker`, `flock`, `poll` order and release in reverse. Setting all four to `false` is allowed and runs the predicate and action without an exclusivity boundary.
 
@@ -106,16 +106,28 @@ flowchart TD
 
 ## How locking works
 
-`withLock` is a key-scoped lock. Calls with the same namespace and key run one at a time; calls with different keys can run concurrently. If no key is supplied, loqkit hashes the context into a stable key.
+`withLock` hashes the namespace and key to identify the lock. If no key is supplied, loqkit uses the context as the key.
+
+For processes launched from different working directories, **set the same namespace, key, and absolute lock directory**. A shared directory and key alone can produce different locks. By default, Loqkit searches upwards from `cwd` (the process working directory by default) for a package name, then falls back to the directory's basename or `"default"`. An explicit `namespace` takes precedence over `LOQKIT_NAMESPACE`, which takes precedence over discovery.
+
+```ts
+await withLock({}, () => updateCatalog(), {
+  namespace: "shared-catalog",
+  key: "refresh",
+  lockDirectory: "/var/tmp/shared-locks",
+});
+```
 
 When `scope` is omitted, loqkit handles these layers in order and releases acquired layers in reverse:
 
 1. An in-memory [`async-mutex`](https://github.com/DirtyHairy/async-mutex) lock serializes callers in the current JavaScript isolate.
 2. Node's worker lock manager coordinates worker threads when the runtime provides it. The default `"auto"` mode records this layer as skipped when that API is unavailable.
 3. On macOS and Linux, the optional [`fs-ext`](https://github.com/baudehlo/node-fs-ext) layer uses native `flock`. The default `"auto"` mode records the layer as skipped when native locking is unavailable or acquisition fails, including filesystems that reject `flock`.
-4. A [`proper-lockfile`](https://github.com/moxystudio/node-proper-lockfile) polling lock coordinates processes that share the configured lock directory. Its default `"auto"` mode acquires it when flock was skipped or disabled and skips it after flock succeeds.
+4. A [`proper-lockfile`](https://github.com/moxystudio/node-proper-lockfile) polling lock coordinates processes with and without native support. Its default `"auto"` mode waits for this shared lock even after acquiring native flock.
 
-An automatic flock layer is bypassed only for unavailability or a non-contention acquisition failure. Ordinary contention continues waiting on flock so exclusivity is preserved. Set `scope.poll` to `true` to require both mechanisms; because flock has already serialized loqkit callers, polling contention in that state fails immediately with `LockUnavailableError` instead of waiting forever. Set `scope.flock` to `false` for a network mount known to have unreliable flock semantics. `lockDirectory` or `LOQKIT_LOCK_DIR` controls where both file-based layers store their lock files.
+Ordinary contention waits for the lock, subject to `timeout`. Explicit `scope.poll: true` retains fail-fast behavior if polling is contended while holding flock (`LockUnavailableError`). Set `scope.flock` to `false` for a network mount known to have unreliable flock semantics. `lockDirectory` or `LOQKIT_LOCK_DIR` controls where both file-based layers store their lock files.
+
+When upgrading a group of processes from 1.1.1 or earlier, set `scope.flock: false` across the group during rollout so every version uses the polling lock.
 
 ```mermaid
 flowchart TD

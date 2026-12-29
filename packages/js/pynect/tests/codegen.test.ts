@@ -28,7 +28,7 @@ describe('Chanx code generation', () => {
     );
 
     expect(readFileSync(path.join(output, 'index.ts'), 'utf8')).toBe(
-      "export { createPynectClient, type PynectClientOptions } from 'pynect';\n",
+      "export { createPynectClient, type PynectClientOptions } from 'pynect/client';\n",
     );
   });
 
@@ -75,7 +75,7 @@ describe('Chanx code generation', () => {
     expect(channels).toContain("'sync_watch'");
     const index = readFileSync(path.join(output, 'index.ts'), 'utf8');
     expect(index).toContain(
-      "export { createPynectClient, type PynectClientOptions } from 'pynect';",
+      "export { createPynectClient, type PynectClientOptions } from 'pynect/client';",
     );
     expect(index).not.toMatch(/\bcreateClient\b/u);
     expect(index).not.toContain("./streams.js");

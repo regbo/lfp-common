@@ -6,12 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { createOptionKit } from 'optionkit';
 import { PACKAGE_VERSION } from './_generated/metadata.js';
 import { createDebugLogger } from './logging.js';
-import {
-  pyfig,
-  pyfigOptionsSchema,
-  pyfigResolutionSchema,
-  type PyfigOptions,
-} from './pyfig.js';
+import { pyfig, pyfigResolutionSchema } from './pyfig.js';
+import { pyfigOptionsSchema, type PyfigOptions } from './schema.js';
 
 /** Run the Pyfig resolution command-line interface. */
 export async function main(argv: string[] = process.argv): Promise<void> {

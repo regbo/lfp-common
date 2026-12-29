@@ -84,6 +84,11 @@
       "types": "./dist/cli.d.ts",
       "import": "./dist/cli.js"
     },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "import": "./dist/schema.js",
+      "require": "./dist/cjs/schema.js"
+    },
     "./metadata": {
       "types": "./dist/_generated/metadata.d.ts",
       "import": "./dist/_generated/metadata.js",

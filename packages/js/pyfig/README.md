@@ -131,6 +131,16 @@ exports `PyfigOptions`, `PyfigResolution`, `UvMetadata`, `UvExecutable`,
 `PythonExecutable`, and `UvSource`. Matching ESM and CommonJS entry points are
 published.
 
+To validate settings without loading the Python launcher or its file locks,
+import the options schema directly. This entry point also exports `DEFAULT_UV`.
+
+```ts
+import { pyfigOptionsSchema, type PyfigOptions } from 'pyfig/schema';
+
+const options: PyfigOptions = { python: '3.12' };
+const settings = pyfigOptionsSchema.parse(options);
+```
+
 ## CLI
 
 The optional CLI resolves uv and Python before printing their metadata, or runs
