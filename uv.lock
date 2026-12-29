@@ -714,7 +714,7 @@ wheels = [
 
 [[package]]
 name = "lfp-common"
-version = "1.2.0"
+version = "1.2.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1508,7 +1508,7 @@ crypto = [
 
 [[package]]
 name = "pynect"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "packages/py/pynect" }
 dependencies = [
     { name = "chanx", extra = ["fast-channels"] },
@@ -1528,7 +1528,7 @@ provides-extras = ["mcp"]
 
 [[package]]
 name = "pynect-example"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "packages/py/pynect-example" }
 dependencies = [
     { name = "chanx", extra = ["fast-channels"] },
