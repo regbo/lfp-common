@@ -46,7 +46,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "1.1.0",
+  "version": "1.1.1",
   "bugs": {
     "url": "https://github.com/regbo/lfp-common/issues"
   },

@@ -9,9 +9,9 @@ resolution-markers = [
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform != 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
-    "python_full_version < '3.12' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'win32'",
     "python_full_version < '3.12' and sys_platform != 'win32'",
 ]
 
@@ -714,7 +714,7 @@ wheels = [
 
 [[package]]
 name = "lfp-common"
-version = "1.1.0"
+version = "1.1.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1508,7 +1508,7 @@ crypto = [
 
 [[package]]
 name = "pynect"
-version = "1.1.0"
+version = "1.1.1"
 source = { editable = "packages/py/pynect" }
 dependencies = [
     { name = "chanx", extra = ["fast-channels"] },
@@ -1528,7 +1528,7 @@ provides-extras = ["mcp"]
 
 [[package]]
 name = "pynect-example"
-version = "1.1.0"
+version = "1.1.1"
 source = { editable = "packages/py/pynect-example" }
 dependencies = [
     { name = "chanx", extra = ["fast-channels"] },
