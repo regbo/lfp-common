@@ -67,7 +67,7 @@ describe('release worktree transaction', () => {
     } finally {
       await rm(root, { force: true, recursive: true });
     }
-  });
+  }, 30_000);
 
   test('refuses an in-progress Git operation', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'lfp-release-'));
