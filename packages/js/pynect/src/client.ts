@@ -60,6 +60,8 @@ export function createPynectClient(options: PynectClientOptions = {}): PynectCli
       const streamActions = new Set(
         (descriptor as Descriptor & { readonly streamActions?: readonly string[] }).streamActions,
       );
+      // Only stream requests need a second consumer on the same socket.
+      if (!streamActions.size) return client.connect(descriptor, connectOptions);
       const sharedOptions = { ...connectOptions, share: true };
       const connection = client.connect(descriptor, sharedOptions);
       return new Proxy(connection, {
