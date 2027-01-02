@@ -1,3 +1,3 @@
 /** Package identity synthesized from the shared Projen configuration. */
 export const PACKAGE_NAME = "pyfig" as const;
-export const PACKAGE_VERSION = "1.2.1" as const;
+export const PACKAGE_VERSION = "1.3.0" as const;
