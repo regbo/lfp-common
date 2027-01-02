@@ -24,6 +24,10 @@ import type {
   ZodString,
   ZodType,
 } from 'zod';
+import {
+  decodeStructuredValue, resolveEnvironmentPrefix, structuredValueKind, toEnvironmentKey,
+  type StructuredValueKind,
+} from './environment.js';
 import { catalog } from './_generated/catalog.js';
 import { importPackageIfAvailable, resolvePackage } from './resolve.js';
 
@@ -32,7 +36,6 @@ type ErrorFormatterModule = Readonly<Record<string, unknown>>;
 type StackFormatter = (stack: string, options?: { pretty?: boolean }) => unknown;
 type ZodNamespace = typeof import('zod').z;
 type ZodShape = Record<string, ZodType>;
-type StructuredValueKind = 'array' | 'object';
 type InternalValueParser = (value: string) => never;
 type ObjectSchema = ZodObject<ZodShape> | ZodReadonly<ZodObject<ZodShape>>;
 type SchemaInput<Schema extends ZodType> = import('zod').input<Schema>;
@@ -856,16 +859,6 @@ function objectSchema(schema: ObjectSchema): ZodObject<ZodShape> {
   throw new TypeError('createOptionKit requires a Zod object schema, optionally wrapped as readonly.');
 }
 
-function resolveEnvironmentPrefix(
-  configured: string | false | undefined,
-  projectName: string,
-): string | false {
-  if (configured === false) return false;
-  const translated = toEnvironmentKey(configured ?? projectName);
-  if (!translated) throw new TypeError('The environment prefix must contain a letter or number.');
-  return `${translated}_`;
-}
-
 function toCliKey(value: string): string {
   return value
     .replace(/([a-z0-9])([A-Z])/gu, '$1-$2')
@@ -936,49 +929,8 @@ function registeredFieldConfiguration(
     : undefined;
 }
 
-/**
- * Fireargs handles structured argv values, but an environment variable reaches
- * Commander as one string. Detect only unambiguous JSON containers so scalar
- * coercion and Fireargs' native parsing remain untouched.
- */
-function structuredValueKind(
-  schema: ZodType | undefined,
-  zod: ZodNamespace,
-  seen = new Set<ZodType>(),
-): StructuredValueKind | undefined {
-  if (!schema || seen.has(schema)) return undefined;
-  seen.add(schema);
-
-  if (schema instanceof zod.ZodArray || schema instanceof zod.ZodTuple) return 'array';
-  if (schema instanceof zod.ZodObject || schema instanceof zod.ZodRecord) return 'object';
-  if (schema instanceof zod.ZodUnion) {
-    const kinds = schema.options.map(option => (
-      structuredValueKind(option as ZodType, zod, new Set(seen))
-    )).filter((kind): kind is StructuredValueKind => kind !== undefined);
-    const unique = new Set(kinds);
-    return unique.size === 1 ? kinds[0] : undefined;
-  }
-  if (schema instanceof zod.ZodPipe) {
-    return structuredValueKind(schema.in as ZodType, zod, seen);
-  }
-
-  const wrapper = schema as ZodType & { unwrap?: () => ZodType };
-  return typeof wrapper.unwrap === 'function'
-    ? structuredValueKind(wrapper.unwrap(), zod, seen)
-    : undefined;
-}
-
 function structuredValueParser(kind: StructuredValueKind): InternalValueParser {
   return ((value: string): unknown => decodeStructuredValue(value, kind)) as InternalValueParser;
-}
-
-function decodeStructuredValue(value: string, kind: StructuredValueKind): unknown {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    // A non-JSON string may still be useful to an array schema or a union.
-  }
-  return kind === 'array' ? splitArrayValue(value) ?? value : value;
 }
 
 function wrapParseBoundary(
@@ -1088,44 +1040,6 @@ function stringifyCliValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Split comma- or whitespace-delimited shell words without interpreting operators. */
-function splitArrayValue(value: string): string[] | undefined {
-  const result: string[] = [];
-  let token = '';
-  let quote: '"' | "'" | undefined;
-  let escaped = false;
-  let started = false;
-
-  for (const character of value) {
-    if (escaped) {
-      token += character;
-      escaped = false;
-      started = true;
-    } else if (character === '\\') {
-      escaped = true;
-      started = true;
-    } else if (quote) {
-      if (character === quote) quote = undefined;
-      else token += character;
-      started = true;
-    } else if (character === '"' || character === "'") {
-      quote = character;
-      started = true;
-    } else if (character === ',' || /\s/u.test(character)) {
-      if (started) result.push(token);
-      token = '';
-      started = false;
-    } else {
-      token += character;
-      started = true;
-    }
-  }
-
-  if (quote || escaped) return undefined;
-  if (started) result.push(token);
-  return result;
-}
-
 function generatedShortFlags(
   keys: readonly string[],
   overrides: Record<string, OptionConfiguration | undefined> | undefined,
@@ -1167,13 +1081,4 @@ function normalizeShort(value: string, key: string): string {
     throw new TypeError(`Short flag for ${key} must be one letter or digit.`);
   }
   return normalized;
-}
-
-function toEnvironmentKey(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/gu, '$1_$2')
-    .replace(/^@/u, '')
-    .replace(/[^a-zA-Z0-9]+/gu, '_')
-    .replace(/^_+|_+$/gu, '')
-    .toUpperCase();
 }

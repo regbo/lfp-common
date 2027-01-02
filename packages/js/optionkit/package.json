@@ -86,6 +86,10 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "import": "./dist/schema.js"
+    },
     "./metadata": {
       "types": "./dist/_generated/metadata.d.ts",
       "import": "./dist/_generated/metadata.js",

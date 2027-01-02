@@ -841,6 +841,13 @@ const optionkit = createJsPackage('packages/js/optionkit', {
   ],
   keywords: ['args', 'cli', 'config', 'environment', 'fireargs', 'zod'],
 }, project => {
+  project.package.addField('exports', {
+    ...(project.package.manifest.exports as Record<string, unknown>),
+    './schema': {
+      types: './dist/schema.d.ts',
+      import: './dist/schema.js',
+    },
+  });
   project.addFields({
     engines: { node: '>=18' },
     peerDependenciesMeta: {
@@ -1209,6 +1216,7 @@ new TextFile(root, 'docs/llm/UTILITIES.md', {
     '- `createJsPackage`: creates a publishable Bun/TypeScript package with shared compiler policy, metadata, scripts, and verification.',
     '- `createPyPackage`: creates uv packages from native Projen project metadata.',
     '- `configurePythonTests`: adds shared pytest and Ruff task coverage to a Python package.',
+    '- `optionkit/schema`: validate environment settings and explicit overrides without a CLI.',
     '- `pyduet`: registers shared Bun tests against JavaScript and Python implementations in uv projects.',
     '- `pythonPackages`: discovers uv packages from the Projen subproject tree.',
     '- `scripts/version.ts`: reads and validates the root `VERSION` source shared by every package.',

@@ -10,6 +10,32 @@ environment parsing, and lazy CLI dependency loading.
 bun add optionkit
 ```
 
+## SDK and service configuration
+
+Use `optionkit/schema` with Zod to load an environment without running a CLI.
+Explicit values override environment variables. Missing fields use schema defaults.
+Use Zod coercion for numeric strings and `z.stringbool()` for boolean strings.
+Arrays and objects use the same structured environment decoding as commands.
+
+```ts
+import { readEnvironment } from 'optionkit/schema';
+import { z } from 'zod';
+
+const options = z.object({
+  port: z.coerce.number().int().positive().default(8080),
+  peers: z.array(z.string()).default([]),
+});
+const config = readEnvironment(options, {
+  environmentPrefix: 'SERVICE',
+  fields: { port: { env: 'LISTEN_PORT' } },
+  overrides: { peers: ['localhost'] },
+});
+```
+
+Pass `env` to supply an isolated environment. A field with `env: false` accepts only
+an explicit value or its default. The schema entry point requires Zod and never
+installs packages or reads command-line arguments.
+
 ## Start with the defaults
 
 ```ts
