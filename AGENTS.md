@@ -15,6 +15,8 @@
 
 ## Seven-day dependency hold
 
+- Sibling packages are always eligible immediately. Declare Bun siblings with `workspace:*` and uv siblings with `workspace = true` under `tool.uv.sources` in `.projenrc.ts`. Synthesize and check both locks. The 168-hour hold covers external releases only, including transitive dependencies pulled by local packages.
+
 - Treat a third-party release as eligible only after **seven full days (168 hours)** have elapsed since upstream publication. "Latest" means the highest compatible stable, non-deprecated, non-yanked version eligible at resolution time. Check UTC publication timestamps, including for exact pins, overrides, build tools, and GitHub Actions. Never use a moving latest tag or bypass the hold.
 - Apply the hold to direct and transitive dependencies across runtime, development, build, and optional installs. Keep Bun's `minimumReleaseAge` and uv's `exclude-newer` in sync through `.projenrc.ts`. Keep published dependency floors installable through age-filtered registries.
 - When refreshing dependencies, regenerate both lockfiles under the hold and verify the selected versions against upstream timestamps before running installation scripts. Existing locks can retain younger versions. Run `bun audit`, `uv audit --locked`, and the relevant verification tasks. Report missing timestamps, incompatible constraints, or an advisory without an eligible fix as blockers.
